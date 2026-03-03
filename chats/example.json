@@ -1,0 +1,62 @@
+{
+  "title": "示例聊天",
+  "chatType": "private",
+  "style": "android",
+  "appearance": {
+    "signal": 4,
+    "networkType": "WiFi",
+    "wifiSignal": 3,
+    "phoneTime": "14:25",
+    "charging": false,
+    "battery": 85,
+    "earpieceMode": false,
+    "unreadCount": 0,
+    "voiceMode": false,
+    "background": null
+  },
+  "users": [
+    {
+      "id": 1,
+      "name": "我",
+      "avatar": "default_me.png",
+      "isMe": true,
+      "company": null
+    },
+    {
+      "id": 2,
+      "name": "朋友",
+      "avatar": "default_friend.png",
+      "isMe": false,
+      "company": null
+    }
+  ],
+  "messages": [
+    {
+      "type": "text",
+      "content": "你好！这是一个示例聊天。",
+      "userId": 2
+    },
+    {
+      "type": "text",
+      "content": "你好！这个软件可以用来生成微信聊天截图。",
+      "userId": 1
+    },
+    {
+      "type": "notice",
+      "content": "下午 2:20",
+      "isSystem": true
+    },
+    {
+      "type": "redpacket",
+      "amount": 88.88,
+      "userId": 2,
+      "remark": "恭喜发财",
+      "isGot": false
+    },
+    {
+      "type": "text",
+      "content": "谢谢红包！",
+      "userId": 1
+    }
+  ]
+}

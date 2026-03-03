@@ -1,0 +1,59 @@
+{
+  "title": "微信聊天",
+  "chatType": "group",
+  "style": "android",
+  "appearance": {
+    "signal": 4,
+    "networkType": "WiFi",
+    "wifiSignal": 3,
+    "phoneTime": "14:25",
+    "charging": true,
+    "battery": 81,
+    "earpieceMode": false,
+    "unreadCount": 0,
+    "voiceMode": false,
+    "background": null
+  },
+  "users": [
+    {
+      "id": 1,
+      "name": "我",
+      "avatar": "me.jpg",
+      "isMe": false,
+      "company": null
+    },
+    {
+      "id": 2,
+      "name": "朋友",
+      "avatar": "friend.jpg",
+      "isMe": true,
+      "company": null
+    },
+    {
+      "id": 3,
+      "name": "新用户",
+      "avatar": "default.jpg",
+      "isMe": false,
+      "company": "天王公司"
+    },
+    {
+      "id": 4,
+      "name": "新用户",
+      "avatar": "default.jpg",
+      "isMe": false,
+      "company": null
+    }
+  ],
+  "messages": [
+    {
+      "type": "text",
+      "content": "你好！",
+      "userId": 2
+    },
+    {
+      "type": "text",
+      "content": "你好，有什么事吗？",
+      "userId": 1
+    }
+  ]
+}
