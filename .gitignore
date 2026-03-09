@@ -16,3 +16,30 @@ exports/*
 
 # 环境变量
 .env
+
+# 构建产物
+frontend/dist/
+frontend/public/
+
+# 备份文件
+*.bak
+
+# 图片和资源（不提交大文件）
+AA.jpg
+avatars/*.jpg
+avatars/**/*.jpg
+
+# 临时脚本
+screenshot.js
+douyin_downloader.py
+
+# 文档（如不需要可移除）
+IMPLEMENTATION_SUMMARY.md
+PROJECT_DOCS.md
+README_DOUYIN.md
+REFACTOR_SUMMARY.md
+REFACTOR_v2.md
+VERSION.md
+
+# 设计文件
+ui_pixso/

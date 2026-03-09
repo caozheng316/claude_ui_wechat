@@ -1,14 +1,21 @@
 {
   "permissions": {
     "allow": [
-      "Bash(python:*)",
-      "Bash(curl:*)",
-      "Bash(npm run dev)",
-      "Bash(npm install)",
-      "Bash(git config:*)",
-      "Bash(git init:*)",
-      "Bash(git add:*)",
-      "Bash(git commit:*)"
-    ]
+      "Bash(ip addr show | grep -E \"inet |state \" | head -20)",
+      "Bash(ss -tlnp | head -20)",
+      "Bash(systemctl list-units --type=service --state=running --no-pager | head -30)",
+      "Bash(curl -s ifconfig.me 2>/dev/null || curl -s icanhazip.com 2>/dev/null || echo \"无法获取公网 IP\")",
+      "Bash(ip route | grep default)",
+      "Bash(ping -c 2 -W 1 8.8.8.8 2>&1 | tail -3)",
+      "Bash(which ngrok frp cloudflared tailscale 2>/dev/null; echo \"---\"; dpkg -l | grep -E \"ngrok|frp|cloudfl|tailscale\" 2>/dev/null || echo \"未安装上述工具\")",
+      "Bash(curl --version | head -1; wget --version | head -1)",
+      "Bash(ngrok version 2>&1)",
+      "Bash(ngrok config list 2>&1 | head -10)",
+      "Bash(/usr/local/lib/nodejs/node-v22.12.0-linux-x64/bin/openclaw --help 2>&1 | head -50)",
+      "Bash(/usr/local/lib/nodejs/node-v22.12.0-linux-x64/bin/openclaw status 2>&1 | head -30)",
+      "Bash(/usr/local/lib/nodejs/node-v22.12.0-linux-x64/bin/openclaw agents --help 2>&1 | head -40)",
+      "Bash(/usr/local/lib/nodejs/node-v22.12.0-linux-x64/bin/openclaw models list 2>&1 | head -20)"
+    ],
+    "defaultMode": "bypassPermissions"
   }
 }

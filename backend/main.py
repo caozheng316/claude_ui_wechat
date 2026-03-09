@@ -1,7 +1,7 @@
 """
 微信聊天对话生成软件 - FastAPI 后端
 """
-from fastapi import FastAPI, HTTPException, UploadFile, File
+from fastapi import FastAPI, HTTPException, UploadFile, File, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import JSONResponse, FileResponse
@@ -32,9 +32,11 @@ CHATS_DIR = os.path.join(BASE_DIR, "chats")
 IMAGES_DIR = os.path.join(BASE_DIR, "images")
 FILES_DIR = os.path.join(BASE_DIR, "files")
 EXPORTS_DIR = os.path.join(BASE_DIR, "exports")
+CACHE_DIR = os.path.join(BASE_DIR, ".cache")
+CHARACTERS_DIR = os.path.join(BASE_DIR, "characters")
 
 # 确保目录存在
-for dir_path in [AVATARS_DIR, EMOTICONS_DIR, CHATS_DIR, IMAGES_DIR, FILES_DIR, EXPORTS_DIR]:
+for dir_path in [AVATARS_DIR, EMOTICONS_DIR, CHATS_DIR, IMAGES_DIR, FILES_DIR, EXPORTS_DIR, CACHE_DIR, CHARACTERS_DIR]:
     os.makedirs(dir_path, exist_ok=True)
 
 # ============ 数据模型 ============
@@ -307,11 +309,273 @@ async def get_exports():
                 })
     return {"exports": exports}
 
+# ============ 人物库 API ============
+
+class CharacterUpdate(BaseModel):
+    field: str
+    value: str
+    company: Optional[str] = None
+
+class CharacterLoadToCache(BaseModel):
+    charPaths: List[str]
+
+def generate_char_id(filepath: str) -> str:
+    """基于文件路径生成稳定的 ID"""
+    import hashlib
+    return 'char_' + hashlib.md5(filepath.encode()).hexdigest()[:10]
+
+def get_file_extension(filename: str) -> str:
+    """获取文件扩展名（包括 . 前缀，如果有的话；否则直接返回扩展名）"""
+    # 先尝试标准的 .xxx 格式
+    if '.' in filename:
+        _, ext = os.path.splitext(filename)
+        return ext.lower() if ext else ''
+    # 处理 xxxjpg 格式（没有 .）
+    lower = filename.lower()
+    for ext in ['jpg', 'jpeg', 'png']:
+        if lower.endswith(ext):
+            return '.' + ext  # 标准化为 .ext 格式
+    return ''
+
+def is_image_file(filename: str) -> bool:
+    """检查文件是否为图片（支持 .jpg 和 jpg 两种格式）"""
+    lower = filename.lower()
+    return (lower.endswith('.jpg') or lower.endswith('.jpeg') or
+            lower.endswith('.png') or lower.endswith('jpg') or
+            lower.endswith('jpeg') or lower.endswith('png'))
+
+def get_name_without_ext(filename: str) -> str:
+    """获取不含扩展名的文件名（支持 .jpg 和 jpg 两种格式）"""
+    # 先尝试标准的 .xxx 格式
+    if '.' in filename:
+        return os.path.splitext(filename)[0]
+    # 处理 xxxjpg 格式
+    for ext in ['jpg', 'jpeg', 'png']:
+        if filename.lower().endswith(ext):
+            return filename[:-len(ext)]
+    return filename
+
+@app.get("/api/characters")
+async def get_characters():
+    """获取人物库列表（包括子文件夹）"""
+    characters = []
+
+    # 扫描 avatars 目录（包括子文件夹）
+    for root, dirs, files in os.walk(AVATARS_DIR):
+        # 跳过.cache 和隐藏文件夹
+        if '.cache' in root or root.split('/')[-1].startswith('.'):
+            continue
+
+        # 计算相对路径作为分组
+        rel_path = os.path.relpath(root, AVATARS_DIR)
+        group = None if rel_path == '.' else rel_path.replace(os.sep, '/')
+
+        for filename in files:
+            if is_image_file(filename):
+                # 构建文件路径
+                filepath = os.path.join(root, filename)
+                rel_filepath = os.path.relpath(filepath, BASE_DIR)
+
+                # 生成稳定的 ID
+                char_id = generate_char_id(rel_filepath)
+
+                # 解析文件名
+                name_without_ext = get_name_without_ext(filename)
+
+                # 解析公司名【】
+                company = None
+                nickname = name_without_ext
+                if '【' in name_without_ext and '】' in name_without_ext:
+                    start = name_without_ext.index('【') + 1
+                    end = name_without_ext.index('】')
+                    company = name_without_ext[start:end]
+                    nickname = name_without_ext.replace(f'【{company}】', '')
+
+                characters.append({
+                    'id': char_id,
+                    'filename': filename,
+                    'nickname': nickname,
+                    'company': company,
+                    'group': group,  # 根目录为 None，不是 'root'
+                    'char_path': rel_filepath,  # 相对于 BASE_DIR 的路径
+                    'path': rel_filepath,
+                    'avatarUrl': f'/{rel_filepath}',
+                    'isMe': False
+                })
+
+    return {'characters': characters}
+
+@app.post("/api/characters")
+async def add_character(file: UploadFile = File(...)):
+    """添加人物（上传头像）"""
+    if not file.filename:
+        raise HTTPException(status_code=400, detail="文件名为空")
+    
+    # 验证文件类型
+    allowed_extensions = ['.jpg', '.jpeg', '.png']
+    file_ext = os.path.splitext(file.filename)[1].lower()
+    if file_ext not in allowed_extensions:
+        raise HTTPException(status_code=400, detail=f"不支持的文件类型，仅支持：{', '.join(allowed_extensions)}")
+    
+    # 保存到 avatars 目录
+    filepath = os.path.join(AVATARS_DIR, file.filename)
+    
+    # 如果文件已存在，添加后缀
+    base, ext = os.path.splitext(file.filename)
+    counter = 1
+    while os.path.exists(filepath):
+        filepath = os.path.join(AVATARS_DIR, f"{base}_{counter}{ext}")
+        counter += 1
+    
+    async with aiofiles.open(filepath, "wb") as out_file:
+        content = await file.read()
+        await out_file.write(content)
+    
+    return {'filename': os.path.basename(filepath), 'message': '人物添加成功'}
+
+@app.put("/api/characters/{char_id}")
+async def update_character(char_id: str, update: CharacterUpdate):
+    """修改人物信息（昵称/公司名）- 实际重命名文件"""
+    import json
+
+    # 从请求体中获取 char_path
+    char_path = update.field if update.field == 'char_path' else None
+    if not char_path:
+        raise HTTPException(status_code=400, detail="需要提供 char_path 信息（通过 field 字段传递）")
+
+    filepath = os.path.join(BASE_DIR, char_path)
+
+    if not os.path.exists(filepath):
+        raise HTTPException(status_code=404, detail=f"文件不存在：{filepath}")
+
+    # 获取当前文件名信息
+    directory = os.path.dirname(filepath)
+    filename = os.path.basename(filepath)
+
+    # 正确解析扩展名（处理 .jpg 和 jpg 两种格式）
+    ext = get_file_extension(filename)
+    name_without_ext = filename[:-len(ext)] if ext else filename
+
+    # 解析当前的昵称和公司名
+    current_company = None
+    current_nickname = name_without_ext
+    if '【' in name_without_ext and '】' in name_without_ext:
+        start = name_without_ext.index('【') + 1
+        end = name_without_ext.index('】')
+        current_company = name_without_ext[start:end]
+        current_nickname = name_without_ext.replace(f'【{current_company}】', '')
+
+    # 从请求体中获取新值
+    new_nickname = update.value if update.value else current_nickname
+    new_company = update.company if hasattr(update, 'company') else current_company
+
+    # 构建新文件名（始终使用标准的 .ext 格式）
+    if new_company:
+        new_filename = f"{new_nickname}【{new_company}】{ext}"
+    else:
+        new_filename = f"{new_nickname}{ext}"
+
+    new_filepath = os.path.join(directory, new_filename)
+
+    # 检查是否已存在
+    if new_filepath != filepath and os.path.exists(new_filepath):
+        raise HTTPException(status_code=400, detail=f"新文件名已存在：{new_filename}")
+
+    # 重命名文件
+    os.rename(filepath, new_filepath)
+
+    return {'message': '文件重命名成功', 'new_path': os.path.relpath(new_filepath, BASE_DIR)}
+
+@app.put("/api/characters/{char_id}/avatar")
+async def replace_avatar(request: Request, char_id: str, file: UploadFile = File(...)):
+    """替换头像 - 删除原文件，保存新文件（使用原文件名）"""
+    # 从 query param 获取 char_path
+    char_path = request.query_params.get('char_path')
+    if not char_path:
+        raise HTTPException(status_code=400, detail="需要提供 char_path 参数")
+
+    filepath = os.path.join(BASE_DIR, char_path)
+
+    if not os.path.exists(filepath):
+        raise HTTPException(status_code=404, detail=f"文件不存在：{filepath}")
+
+    # 验证文件类型
+    allowed_extensions = ['.jpg', '.jpeg', '.png']
+    file_ext = os.path.splitext(file.filename)[1].lower()
+    if file_ext not in allowed_extensions:
+        raise HTTPException(status_code=400, detail=f"不支持的文件类型：{file_ext}")
+
+    # 获取目录
+    directory = os.path.dirname(filepath)
+
+    # 使用原文件名（保持扩展名）
+    original_filename = os.path.basename(filepath)
+    new_filepath = os.path.join(directory, original_filename)
+
+    # 删除原文件
+    os.remove(filepath)
+
+    # 保存新文件
+    async with aiofiles.open(new_filepath, "wb") as out_file:
+        content = await file.read()
+        await out_file.write(content)
+
+    return {'message': '头像替换成功', 'new_path': os.path.relpath(new_filepath, BASE_DIR)}
+
+@app.delete("/api/characters/{char_id}")
+async def delete_character(request: Request, char_id: str):
+    """删除人物 - 实际删除文件"""
+    # 从 query param 获取 char_path
+    char_path = request.query_params.get("char_path")
+    if not char_path:
+        raise HTTPException(status_code=400, detail="需要提供 char_path 参数")
+
+    filepath = os.path.join(BASE_DIR, char_path)
+    if not os.path.exists(filepath):
+        raise HTTPException(status_code=404, detail="文件不存在")
+
+    # 删除文件
+    os.remove(filepath)
+
+    return {'message': '文件删除成功'}
+
+@app.post("/api/characters/load-to-cache")
+async def load_characters_to_cache(data: CharacterLoadToCache):
+    """加载选中的人物到缓存文件夹"""
+    import shutil
+    
+    # 清空缓存文件夹
+    for filename in os.listdir(CACHE_DIR):
+        filepath = os.path.join(CACHE_DIR, filename)
+        if os.path.isfile(filepath):
+            os.remove(filepath)
+    
+    # 复制选中的文件到缓存
+    copied_count = 0
+    for char_path in data.charPaths:  # 使用路径而不是 ID
+        src_filepath = os.path.join(BASE_DIR, char_path)
+        if os.path.exists(src_filepath):
+            filename = os.path.basename(src_filepath)
+            dst_filepath = os.path.join(CACHE_DIR, filename)
+            
+            # 如果文件名冲突，添加后缀
+            base, ext = os.path.splitext(filename)
+            counter = 1
+            while os.path.exists(dst_filepath):
+                dst_filepath = os.path.join(CACHE_DIR, f"{base}_{counter}{ext}")
+                counter += 1
+            
+            shutil.copy2(src_filepath, dst_filepath)
+            copied_count += 1
+    
+    return {'message': f'已加载 {copied_count} 个人物到缓存', 'count': copied_count}
+
 # ============ 静态文件挂载 ============
 
 app.mount("/avatars", StaticFiles(directory=AVATARS_DIR), name="avatars")
 app.mount("/emoticons", StaticFiles(directory=EMOTICONS_DIR), name="emoticons")
 app.mount("/exports", StaticFiles(directory=EXPORTS_DIR), name="exports")
+app.mount("/characters", StaticFiles(directory=CHARACTERS_DIR), name="characters")
 
 if __name__ == "__main__":
     import uvicorn

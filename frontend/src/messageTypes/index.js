@@ -1,0 +1,102 @@
+/**
+ * 消息类型注册表
+ * 每个消息类型定义：
+ * - key: 类型的唯一标识
+ * - label: 显示名称
+ * - icon: 图标 emoji
+ * - enabled: 是否启用（灰度显示）
+ * - defaultData: 默认数据结构
+ */
+
+export const messageTypes = {
+  text: {
+    key: 'text',
+    label: '文字',
+    icon: '💬',
+    enabled: true,
+    defaultData: { content: '' }
+  },
+  voice: {
+    key: 'voice',
+    label: '语音',
+    icon: '🎤',
+    enabled: false,
+    defaultData: { duration: 0, transcribed: '' }
+  },
+  redpacket: {
+    key: 'redpacket',
+    label: '红包',
+    icon: '🧧',
+    enabled: false,
+    defaultData: { amount: 0, remark: '' }
+  },
+  transfer: {
+    key: 'transfer',
+    label: '转账',
+    icon: '💰',
+    enabled: false,
+    defaultData: { amount: 0, remark: '' }
+  },
+  emotion: {
+    key: 'emotion',
+    label: '表情',
+    icon: '😀',
+    enabled: false,
+    defaultData: { file: '', name: '' }
+  },
+  image: {
+    key: 'image',
+    label: '图片',
+    icon: '🖼️',
+    enabled: false,
+    defaultData: { file: '', fileName: '' }
+  },
+  file: {
+    key: 'file',
+    label: '文件',
+    icon: '📁',
+    enabled: false,
+    defaultData: { fileName: '', fileSize: '', fileType: '' }
+  },
+  time: {
+    key: 'time',
+    label: '时间',
+    icon: '⏰',
+    enabled: false,
+    defaultData: { timestamp: '' }
+  },
+  notice: {
+    key: 'notice',
+    label: '通知',
+    icon: '📢',
+    enabled: false,
+    defaultData: { content: '', isSystem: true }
+  }
+}
+
+/**
+ * 获取所有启用的消息类型
+ */
+export function getEnabledMessageTypes() {
+  return Object.values(messageTypes).filter(type => type.enabled)
+}
+
+/**
+ * 获取消息类型配置
+ */
+export function getMessageTypeConfig(key) {
+  return messageTypes[key] || messageTypes.text
+}
+
+/**
+ * 创建消息对象
+ */
+export function createMessage(typeKey, userId, data = {}) {
+  const config = getMessageTypeConfig(typeKey)
+  return {
+    type: typeKey,
+    userId: userId,
+    isMe: false,
+    data: { ...config.defaultData, ...data }
+  }
+}
