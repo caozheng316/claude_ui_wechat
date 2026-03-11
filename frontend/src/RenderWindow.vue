@@ -28,18 +28,23 @@ export default {
     // 监听配置窗口的数据变化
     this.setupDataSync()
   },
+  beforeUnmount() {
+    // 清理事件监听器，防止内存泄漏
+    window.removeEventListener('storage', this.storageHandler)
+  },
   methods: {
+    storageHandler(e) {
+      if (e.key === 'chatData') {
+        try {
+          this.store.chatData = JSON.parse(e.newValue)
+        } catch (err) {
+          console.error('同步数据失败:', err)
+        }
+      }
+    },
     setupDataSync() {
       // localStorage 同步（Web 版）
-      window.addEventListener('storage', (e) => {
-        if (e.key === 'chatData') {
-          try {
-            this.store.chatData = JSON.parse(e.newValue)
-          } catch (err) {
-            console.error('同步数据失败:', err)
-          }
-        }
-      })
+      window.addEventListener('storage', this.storageHandler)
 
       // 初始加载
       this.loadChatData()

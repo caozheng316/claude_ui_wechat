@@ -6,6 +6,7 @@
       <div class="toolbar-actions">
         <button @click="refreshLibrary" class="btn-secondary btn-sm">🔄 刷新</button>
         <button @click="addCharacter" class="btn-primary btn-sm">➕ 添加人物</button>
+        <button @click="addTimeNotice" class="btn-primary btn-sm">🕐 添加时间</button>
       </div>
     </div>
 
@@ -121,6 +122,13 @@
       @send="handleSendMessage"
       @close="sendingChar = null"
     />
+
+    <!-- 添加时间提示弹窗 -->
+    <AddTimeNoticeDialog
+      v-if="showTimeDialog"
+      @confirm="handleAddTimeNotice"
+      @close="showTimeDialog = false"
+    />
   </div>
 </template>
 
@@ -128,11 +136,13 @@
 import { useChatStore } from '../stores/chatStore'
 import { storeToRefs } from 'pinia'
 import SendMessageDialog from './SendMessageDialog.vue'
+import AddTimeNoticeDialog from './AddTimeNoticeDialog.vue'
 
 export default {
   name: 'CharacterLibrary',
   components: {
-    SendMessageDialog
+    SendMessageDialog,
+    AddTimeNoticeDialog
   },
   setup() {
     const store = useChatStore()
@@ -150,7 +160,8 @@ export default {
         'root': true
       },
       isDragging: false,
-      sendingChar: null  // 正在发送消息的人物
+      sendingChar: null,  // 正在发送消息的人物
+      showTimeDialog: false  // 显示时间提示弹窗
     }
   },
   computed: {
@@ -343,6 +354,20 @@ export default {
         this.refreshLibrary()
       }
       input.click()
+    },
+
+    // 添加时间提示
+    addTimeNotice() {
+      this.showTimeDialog = true
+    },
+
+    // 处理添加时间提示
+    handleAddTimeNotice(content) {
+      // 插入 notice 类型的消息
+      this.chatData.messages.push({
+        type: 'notice',
+        content: content
+      })
     },
     async deleteCharacter(charId, charPath) {
       const char = this.allCharacters.find(c => c.id === charId)

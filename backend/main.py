@@ -4,13 +4,15 @@
 from fastapi import FastAPI, HTTPException, UploadFile, File, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import JSONResponse, FileResponse
-from pydantic import BaseModel, Field, validator
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field
 from typing import List, Optional, Literal, Union
 import os
 import json
 import aiofiles
 import shutil
+import base64
+import hashlib
 from datetime import datetime
 
 app = FastAPI(title="微信聊天生成器 API", version="1.0.0")
@@ -19,7 +21,7 @@ app = FastAPI(title="微信聊天生成器 API", version="1.0.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
-    allow_credentials=True,
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -285,7 +287,6 @@ async def export_image(data: dict):
     if "," in image_data:
         image_data = image_data.split(",")[1]
 
-    import base64
     filepath = os.path.join(EXPORTS_DIR, filename)
 
     async with aiofiles.open(filepath, "wb") as f:
@@ -321,7 +322,6 @@ class CharacterLoadToCache(BaseModel):
 
 def generate_char_id(filepath: str) -> str:
     """基于文件路径生成稳定的 ID"""
-    import hashlib
     return 'char_' + hashlib.md5(filepath.encode()).hexdigest()[:10]
 
 def get_file_extension(filename: str) -> str:
@@ -363,7 +363,7 @@ async def get_characters():
     # 扫描 avatars 目录（包括子文件夹）
     for root, dirs, files in os.walk(AVATARS_DIR):
         # 跳过.cache 和隐藏文件夹
-        if '.cache' in root or root.split('/')[-1].startswith('.'):
+        if '.cache' in root or os.path.basename(root).startswith('.'):
             continue
 
         # 计算相对路径作为分组
@@ -436,12 +436,10 @@ async def add_character(file: UploadFile = File(...)):
 @app.put("/api/characters/{char_id}")
 async def update_character(char_id: str, update: CharacterUpdate):
     """修改人物信息（昵称/公司名）- 实际重命名文件"""
-    import json
-
-    # 从请求体中获取 char_path
-    char_path = update.field if update.field == 'char_path' else None
+    # 从请求体中获取 char_path（通过单独的字段传递，而不是从 field 获取）
+    char_path = getattr(update, 'char_path', None)
     if not char_path:
-        raise HTTPException(status_code=400, detail="需要提供 char_path 信息（通过 field 字段传递）")
+        raise HTTPException(status_code=400, detail="需要提供 char_path 信息（通过 char_path 字段传递）")
 
     filepath = os.path.join(BASE_DIR, char_path)
 
@@ -542,8 +540,6 @@ async def delete_character(request: Request, char_id: str):
 @app.post("/api/characters/load-to-cache")
 async def load_characters_to_cache(data: CharacterLoadToCache):
     """加载选中的人物到缓存文件夹"""
-    import shutil
-    
     # 清空缓存文件夹
     for filename in os.listdir(CACHE_DIR):
         filepath = os.path.join(CACHE_DIR, filename)

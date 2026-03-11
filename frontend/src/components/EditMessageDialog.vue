@@ -29,6 +29,28 @@
           autofocus
         ></textarea>
 
+        <!-- 图片消息编辑 -->
+        <div v-else-if="selectedType === 'image'" class="image-edit-area">
+          <div v-if="!imageFile && !existingImage" class="upload-placeholder" @click="selectImage">
+            <span class="upload-icon">📷</span>
+            <span class="upload-text">点击更换图片</span>
+          </div>
+          <div v-else class="image-preview">
+            <img :src="imagePreview || existingImage" alt="图片预览" />
+            <div class="image-actions">
+              <button @click="selectImage">更换</button>
+              <button @click="removeImage">删除</button>
+            </div>
+          </div>
+          <input
+            ref="imageInput"
+            type="file"
+            accept="image/jpeg,image/png"
+            style="display: none"
+            @change="handleImageSelect"
+          />
+        </div>
+
         <!-- 红包/转账编辑区 -->
         <div v-else-if="selectedType === 'redpacket' || selectedType === 'transfer'" class="redpacket-editor">
           <div class="input-group">
@@ -76,7 +98,12 @@ export default {
   data() {
     return {
       selectedType: this.message.type || 'text',
-      textContent: this.message.type === 'text' ? (this.message.content || this.message.data?.content || '') : '',
+      textContent: this.message.type === 'text' ? (this.message.content || '') : '',
+      // 图片编辑
+      imageFile: null,
+      imagePreview: '',
+      existingImage: this.message.type === 'image' ? (this.message.data?.file || '') : '',
+      // 红包/转账
       tempAmount: 0,
       tempRemark: ''
     }
@@ -113,10 +140,37 @@ export default {
           this.tempAmount = parseFloat(match[0])
           this.tempRemark = originalContent.replace(/[0-9]+(\.[0-9]{1,2})?/, '').trim()
         } else {
-          this.tempAmount = 0
-          this.tempRemark = originalContent
+          this.tempAmount = this.message.data?.amount || 0
+          this.tempRemark = this.message.data?.remark || ''
         }
+      } else if (typeKey === 'image') {
+        // 切换到图片类型，保留现有图片
+        this.existingImage = this.message.data?.file || ''
       }
+    },
+
+    // 图片选择
+    selectImage() {
+      this.$refs.imageInput.click()
+    },
+
+    handleImageSelect(event) {
+      const file = event.target.files[0]
+      if (file) {
+        this.imageFile = file
+        const reader = new FileReader()
+        reader.onload = (e) => {
+          this.imagePreview = e.target.result
+        }
+        reader.readAsDataURL(file)
+      }
+    },
+
+    removeImage() {
+      this.imageFile = null
+      this.imagePreview = ''
+      this.existingImage = ''
+      this.$refs.imageInput.value = ''
     },
 
     save() {
@@ -129,7 +183,11 @@ export default {
 
       if (this.selectedType === 'text') {
         updates.content = this.textContent.trim()
-        updates.data = { content: this.textContent.trim() }
+      } else if (this.selectedType === 'image') {
+        updates.data = {
+          file: this.imagePreview || this.existingImage,
+          fileName: this.imageFile?.name || this.message.data?.fileName || 'image.jpg'
+        }
       } else if (this.selectedType === 'redpacket' || this.selectedType === 'transfer') {
         updates.data = {
           amount: this.tempAmount || 0,
@@ -236,6 +294,76 @@ export default {
 
 .editor-area textarea:focus {
   border-color: #07c160;
+}
+
+/* 图片编辑区域 */
+.image-edit-area {
+  height: 150px;
+}
+
+.image-edit-area .upload-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  border: 2px dashed #ddd;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.image-edit-area .upload-placeholder:hover {
+  border-color: #07c160;
+  background: #f0fdf4;
+}
+
+.image-edit-area .upload-icon {
+  font-size: 32px;
+  margin-bottom: 8px;
+}
+
+.image-edit-area .upload-text {
+  font-size: 14px;
+  color: #333;
+}
+
+.image-edit-area .image-preview {
+  position: relative;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: #f5f5f5;
+  border-radius: 8px;
+  padding: 8px;
+}
+
+.image-edit-area .image-preview img {
+  max-width: 100%;
+  max-height: 100px;
+  border-radius: 4px;
+  object-fit: contain;
+}
+
+.image-edit-area .image-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.image-edit-area .image-actions button {
+  padding: 4px 12px;
+  border: 1px solid #ddd;
+  background: white;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.image-edit-area .image-actions button:hover {
+  background: #f5f5f5;
 }
 
 /* 红包/转账编辑器 */

@@ -27,14 +27,14 @@ export const messageTypes = {
     key: 'redpacket',
     label: '红包',
     icon: '🧧',
-    enabled: false,
+    enabled: true,
     defaultData: { amount: 0, remark: '' }
   },
   transfer: {
     key: 'transfer',
     label: '转账',
     icon: '💰',
-    enabled: false,
+    enabled: true,
     defaultData: { amount: 0, remark: '' }
   },
   emotion: {
@@ -48,7 +48,7 @@ export const messageTypes = {
     key: 'image',
     label: '图片',
     icon: '🖼️',
-    enabled: false,
+    enabled: true,
     defaultData: { file: '', fileName: '' }
   },
   file: {
@@ -90,13 +90,29 @@ export function getMessageTypeConfig(key) {
 
 /**
  * 创建消息对象
+ * 对于 text 和 notice 类型，content 放在消息根层级
+ * 对于其他类型，特定字段放在 data 对象中
  */
 export function createMessage(typeKey, userId, data = {}) {
   const config = getMessageTypeConfig(typeKey)
-  return {
+  const message = {
     type: typeKey,
     userId: userId,
-    isMe: false,
-    data: { ...config.defaultData, ...data }
+    isMe: false
   }
+  
+  // text 和 notice 类型：content 放在根层级
+  if (typeKey === 'text' || typeKey === 'notice') {
+    message.content = data.content || ''
+    // 其他额外数据放在 data 中
+    const { content, ...restData } = data
+    if (Object.keys(restData).length > 0) {
+      message.data = { ...config.defaultData, ...restData }
+    }
+  } else {
+    // 其他类型：所有数据放在 data 中
+    message.data = { ...config.defaultData, ...data }
+  }
+  
+  return message
 }

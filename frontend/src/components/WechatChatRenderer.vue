@@ -51,12 +51,12 @@
     </div>
 
     <!-- 聊天内容区域 -->
-    <div class="chat-content">
-      <TransitionGroup name="list" tag="div" class="message-list">
+    <div class="chat-content" :style="chatBackgroundStyle">
+      <TransitionGroup name="list" tag="div" class="message-list" :appear="true">
         <!-- 消息列表 -->
         <div
           v-for="(msg, index) in chatData.messages"
-          :key="getIndexKey(index)"
+          :key="msg.id || getIndexKey(index)"
           class="message-wrapper"
           :class="{
             'dragging-over': dragOverIndex === index && isDragging && dragIndex !== index
@@ -70,29 +70,62 @@
               'editing': editingIndex === index,
               'is-dragging': isDragging && dragIndex === index
             }"
-            @mouseenter="hoverIndex = index"
-            @mouseleave="hoverIndex = null"
           >
-            <!-- 通知消息 -->
-            <div v-if="msg.type === 'notice'" class="notice-message">
-              <span>{{ msg.content }}</span>
+            <!-- 通知消息（时间提示等） -->
+            <div v-if="msg.type === 'notice'" class="notice-message-wrapper" @mouseenter="hoverBubbleIndex = index" @mouseleave="hoverBubbleIndex = null">
+              <!-- 编辑模式 -->
+              <template v-if="editingIndex === index">
+                <div class="notice-message">
+                  <textarea
+                    ref="editInput"
+                    v-model="editTempContent"
+                    class="edit-notice-textarea"
+                    @keydown.enter.exact.prevent="saveEdit(index)"
+                    @keydown.escape="cancelEdit"
+                  ></textarea>
+                  <div class="edit-actions">
+                    <button @click="saveEdit(index)" class="btn-save">✓</button>
+                    <button @click="cancelEdit" class="btn-cancel">✗</button>
+                  </div>
+                </div>
+              </template>
+              <!-- 显示模式 -->
+              <template v-else>
+                <div class="notice-message">
+                  <span>{{ msg.content }}</span>
+                </div>
+                <!-- 悬停操作按钮：编辑/删除/拖拽 -->
+                <div class="notice-actions" v-if="hoverBubbleIndex === index && !isDragging">
+                  <button @click="startEdit(index)" class="action-btn edit" title="编辑">✏️</button>
+                  <button @click="confirmDelete(index)" class="action-btn delete" title="删除">🗑️</button>
+                  <button
+                    class="action-btn drag-handle"
+                    title="拖拽排序"
+                    @mousedown.stop="startDrag($event, index)"
+                    @mouseup.stop="endDrag"
+                    @mouseleave.stop="endDrag"
+                  >⋮⋮</button>
+                </div>
+              </template>
             </div>
 
             <!-- 其他消息类型 -->
             <template v-else>
-              <!-- 头像 - 色块表示 -->
-              <div class="message-avatar-wrapper">
-                <div class="message-avatar"
-                     :style="{ background: getAvatarColor(msg.userId) }">
-                  <!-- 悬停操作按钮：设为我/不是我 -->
-                  <div class="avatar-actions" v-if="hoverIndex === index">
-                    <button v-if="!msg.isMe" @click="setMeMessage(index)" class="avatar-action-btn" title="设为我">
-                      设为我
-                    </button>
-                    <button v-else @click="setNotMeMessage(index)" class="avatar-action-btn" title="不是我">
-                      不是我
-                    </button>
-                  </div>
+              <!-- 头像 -->
+              <div class="message-avatar-wrapper" @mouseenter="hoverAvatarIndex = index" @mouseleave="hoverAvatarIndex = null">
+                <img
+                  class="message-avatar"
+                  :src="getUserAvatar(msg.userId)"
+                  :alt="getUserName(msg.userId)"
+                >
+                <!-- 悬停操作按钮：设为我/不是我 -->
+                <div class="avatar-actions" v-if="hoverAvatarIndex === index">
+                  <button v-if="!msg.isMe" @click="setMeMessage(index)" class="avatar-action-btn" title="设为我">
+                    设为我
+                  </button>
+                  <button v-else @click="setNotMeMessage(index)" class="avatar-action-btn" title="不是我">
+                    不是我
+                  </button>
                 </div>
               </div>
 
@@ -104,7 +137,7 @@
                 </div>
 
                 <!-- 消息气泡内容 -->
-                <div class="message-bubble text-bubble">
+                <div class="message-bubble text-bubble" @mouseenter="hoverBubbleIndex = index" @mouseleave="hoverBubbleIndex = null">
                   <!-- 编辑模式 -->
                   <template v-if="editingIndex === index">
                     <textarea
@@ -128,7 +161,7 @@
                       :chat-data="chatData"
                     />
                     <!-- 悬停操作按钮：编辑/删除/拖拽 -->
-                    <div class="message-actions" v-if="hoverIndex === index && !isDragging">
+                    <div class="message-actions" v-if="hoverBubbleIndex === index && !isDragging">
                       <button @click="openEditDialog(index)" class="action-btn edit" title="编辑">✏️</button>
                       <button @click="confirmDelete(index)" class="action-btn delete" title="删除">🗑️</button>
                       <button
@@ -199,30 +232,128 @@
 
 <script>
 import { useChatStore } from '../stores/chatStore'
+import { h } from 'vue'
 import EditMessageDialog from './EditMessageDialog.vue'
 
 // 消息类型组件
 const TextMessage = {
   name: 'TextMessage',
   props: ['message'],
-  template: `<div class="text-content">{{ message.content || message.data?.content }}</div>`
+  render() {
+    return h('div', { class: 'text-content' }, this.message.content)
+  }
 }
 
 const ImageMessage = {
   name: 'ImageMessage',
   props: ['message'],
+  data() {
+    return {
+      loading: true,
+      error: false,
+      previewOpen: false
+    }
+  },
   template: `
     <div class="image-content">
-      <img :src="message.data?.file" :alt="message.data?.fileName" style="max-width: 200px; border-radius: 8px;" />
-      <div v-if="message.data?.fileName" class="image-name">{{ message.data.fileName }}</div>
+      <div v-if="loading" class="image-loading">
+        <span class="loading-spinner">⏳</span>
+        <span class="loading-text">加载中...</span>
+      </div>
+      <div v-else-if="error" class="image-error">
+        <span class="error-icon">❌</span>
+        <span class="error-text">图片加载失败</span>
+      </div>
+      <img 
+        v-else
+        :src="message.data?.file" 
+        :alt="message.data?.fileName || '图片'" 
+        class="message-image"
+        @load="loading = false"
+        @error="handleError"
+        @click="openPreview"
+      />
+      <div v-if="message.data?.fileName && !loading" class="image-name">{{ message.data.fileName }}</div>
+      
+      <!-- 图片预览模态框 -->
+      <div v-if="previewOpen" class="image-preview-modal" @click.self="closePreview">
+        <div class="preview-content">
+          <img :src="message.data?.file" :alt="message.data?.fileName || '图片'" />
+          <button class="preview-close" @click="closePreview">✕</button>
+        </div>
+      </div>
     </div>
-  `
+  `,
+  methods: {
+    handleError() {
+      this.loading = false
+      this.error = true
+    },
+    openPreview() {
+      this.previewOpen = true
+    },
+    closePreview() {
+      this.previewOpen = false
+    }
+  }
 }
 
 const PlaceholderMessage = {
   name: 'PlaceholderMessage',
   props: ['message'],
   template: `<div class="placeholder-content">[{{ message.type }} 消息类型开发中...]</div>`
+}
+
+const RedPacketMessage = {
+  name: 'RedPacketMessage',
+  props: ['message'],
+  template: `
+    <div class="redpacket-content">
+      <div class="redpacket-header">
+        <div class="redpacket-icon">🧧</div>
+        <span class="redpacket-label">微信红包</span>
+      </div>
+      <div class="redpacket-body">
+        <span class="redpacket-remark">{{ message.data?.remark || '恭喜发财，大吉大利' }}</span>
+      </div>
+      <div class="redpacket-footer">
+        <span class="redpacket-amount">¥{{ formatAmount(message.data?.amount) }}</span>
+      </div>
+    </div>
+  `,
+  methods: {
+    formatAmount(amount) {
+      if (!amount || amount === 0) return '0.00'
+      return Number(amount).toFixed(2)
+    }
+  }
+}
+
+const TransferMessage = {
+  name: 'TransferMessage',
+  props: ['message'],
+  template: `
+    <div class="transfer-content">
+      <div class="transfer-header">
+        <div class="transfer-icon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1.41 16.09V20h-2.67v-1.93c-1.71-.36-3.16-1.46-3.27-3.4h1.96c.1 1.05.82 1.87 2.65 1.87 1.96 0 2.4-.98 2.4-1.59 0-.83-.44-1.61-2.67-2.14-2.48-.6-4.18-1.62-4.18-3.67 0-1.72 1.39-2.84 3.11-3.21V4h2.67v1.95c1.86.45 2.79 1.86 2.85 3.39H14.3c-.05-1.11-.64-1.87-2.22-1.87-1.5 0-2.4.68-2.4 1.64 0 .84.65 1.39 2.67 1.91s4.18 1.39 4.18 3.91c-.01 1.83-1.38 2.83-3.12 3.16z"/>
+          </svg>
+        </div>
+        <span class="transfer-label">微信转账</span>
+      </div>
+      <div class="transfer-body">
+        <span class="transfer-amount">¥{{ formatAmount(message.data?.amount) }}</span>
+        <span class="transfer-remark" v-if="message.data?.remark">{{ message.data.remark }}</span>
+      </div>
+    </div>
+  `,
+  methods: {
+    formatAmount(amount) {
+      if (!amount || amount === 0) return '0.00'
+      return Number(amount).toFixed(2)
+    }
+  }
 }
 
 const NoticeMessage = {
@@ -261,6 +392,8 @@ export default {
     TextMessage,
     ImageMessage,
     PlaceholderMessage,
+    RedPacketMessage,
+    TransferMessage,
     NoticeMessage
   },
   setup() {
@@ -269,7 +402,8 @@ export default {
   },
   data() {
     return {
-      hoverIndex: null,
+      hoverAvatarIndex: null,   // 头像悬停状态
+      hoverBubbleIndex: null,   // 气泡悬停状态
       editingIndex: -1,
       editTempContent: '',
       editingMessageIndex: null,  // 弹窗编辑模式
@@ -277,16 +411,33 @@ export default {
       isDragging: false,
       dragIndex: null,
       dragOverIndex: null,
-      dragStartY: 0
+       dragStartY: 0,
+       _isMounted: true
     }
   },
-  computed: {},
+  computed: {
+    // 计算聊天背景样式
+    chatBackgroundStyle() {
+      const bgPath = this.chatData.appearance?.background
+      if (bgPath && bgPath.trim()) {
+        return {
+          backgroundImage: `url('${bgPath}')`,
+          backgroundSize: 'cover',
+          backgroundPosition: 'center',
+          backgroundRepeat: 'no-repeat'
+        }
+      }
+      return {}
+    }
+  },
   watch: {},
   methods: {
     // 获取消息的唯一 key（用于 TransitionGroup 动画）
     getIndexKey(index) {
       const msg = this.chatData.messages[index]
-      return `${msg.type}-${msg.userId}-${index}`
+      // 使用 type + userId + isMe + 完整内容 + index 生成唯一 key
+      const content = msg.content || JSON.stringify(msg.data) || ''
+      return `${msg.type}-${msg.userId}-${msg.isMe}-${content}-${index}`
     },
 
     // 根据消息类型获取对应的组件
@@ -295,8 +446,8 @@ export default {
         text: 'TextMessage',
         image: 'ImageMessage',
         voice: 'PlaceholderMessage',
-        redpacket: 'PlaceholderMessage',
-        transfer: 'PlaceholderMessage',
+        redpacket: 'RedPacketMessage',
+        transfer: 'TransferMessage',
         emotion: 'PlaceholderMessage',
         file: 'PlaceholderMessage',
         time: 'PlaceholderMessage',
@@ -314,7 +465,13 @@ export default {
     },
     getUserAvatar(userId) {
       const user = this.getUser(userId)
-      const avatar = user?.avatar || 'default_friend.png'
+      if (!user || !user.avatar) return '/avatars/default_friend.png'
+      let avatar = user.avatar
+      // 如果 avatar 已经是完整路径（以 / 开头），直接返回
+      if (avatar.startsWith('/')) return avatar
+      // 如果 avatar 已经包含 avatars/ 前缀，直接返回
+      if (avatar.startsWith('avatars/')) return '/' + avatar
+      // 否则拼接 /avatars/ 前缀
       return `/avatars/${avatar}`
     },
     isEnterpriseUser(userId) {
@@ -353,7 +510,8 @@ export default {
     // 开始编辑（原地）
     startEdit(index) {
       this.editingIndex = index
-      this.editTempContent = this.chatData.messages[index].content
+      const msg = this.chatData.messages[index]
+      this.editTempContent = msg.content || ''
       this.$nextTick(() => {
         if (this.$refs.editInput) {
           this.$refs.editInput.focus()
@@ -365,7 +523,13 @@ export default {
     saveEdit(index) {
       const content = this.editTempContent.trim()
       if (content) {
-        this.$emit('edit-message', index, content)
+        try {
+          if (this._isMounted) {
+            this.$emit('edit-message', index, content)
+          }
+        } catch (err) {
+          console.error('Error emitting edit-message in saveEdit:', err)
+        }
       }
       this.editingIndex = -1
       this.editTempContent = ''
@@ -391,7 +555,8 @@ export default {
       this.isDragging = true
       this.dragIndex = index
       this.dragStartY = event.clientY
-      this.hoverIndex = null
+      this.hoverAvatarIndex = null
+      this.hoverBubbleIndex = null
 
       // 添加全局事件监听
       document.addEventListener('mousemove', this.onGlobalMouseMove)
@@ -437,6 +602,12 @@ export default {
       this.dragIndex = null
       this.dragOverIndex = null
     }
+  },
+  beforeUnmount() {
+    // 清理可能残留的事件监听器，防止内存泄漏
+    this._isMounted = false
+    document.removeEventListener('mousemove', this.onGlobalMouseMove)
+    document.removeEventListener('mouseup', this.onGlobalMouseUp)
   }
 }
 </script>
@@ -695,22 +866,41 @@ export default {
 }
 
 /* 通知消息 */
-.notice-message {
+.notice-message-wrapper {
+  position: relative;
   text-align: center;
   padding: 8px 0;
   margin: 8px 0;
   width: 100%;
 }
 
+.notice-message-wrapper:hover .notice-message {
+  opacity: 0.8;
+}
+
+.notice-message {
+  display: inline-block;
+}
+
 .notice-message span {
-  background: rgba(0, 0, 0, 0.1);
   color: rgb(130, 130, 130);
-  padding: 4px 12px;
-  border-radius: 4px;
   font-size: 13px;
 }
 
-/* 头像 - 色块 */
+.notice-actions {
+  position: absolute;
+  top: -8px;
+  right: 50%;
+  transform: translateX(50%);
+  display: flex;
+  gap: 4px;
+  background: white;
+  padding: 4px;
+  border-radius: 4px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+}
+
+/* 头像 - 图片 */
 .message-avatar-wrapper {
   position: relative;
   flex-shrink: 0;
@@ -723,6 +913,7 @@ export default {
   border-radius: 6px;
   cursor: pointer;
   transition: opacity 0.2s;
+  object-fit: cover;
 }
 
 .message-avatar:hover {
@@ -781,17 +972,104 @@ export default {
   display: flex;
   flex-direction: column;
   gap: 4px;
+  position: relative;
 }
 
-.image-content img {
+.image-content .message-image {
   max-width: 200px;
+  max-height: 300px;
   border-radius: 8px;
   cursor: pointer;
+  object-fit: cover;
+  transition: opacity 0.2s;
+}
+
+.image-content .message-image:hover {
+  opacity: 0.9;
+}
+
+.image-loading,
+.image-error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 200px;
+  height: 150px;
+  background: #f5f5f5;
+  border-radius: 8px;
+  gap: 8px;
+}
+
+.loading-spinner {
+  font-size: 24px;
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.loading-text,
+.error-text {
+  font-size: 12px;
+  color: #999;
+}
+
+.error-icon {
+  font-size: 24px;
 }
 
 .image-name {
   font-size: 12px;
   color: rgb(130, 130, 130);
+  text-align: center;
+}
+
+/* 图片预览模态框 */
+.image-preview-modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.9);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 10000;
+  cursor: zoom-out;
+}
+
+.preview-content {
+  position: relative;
+  max-width: 90vw;
+  max-height: 90vh;
+}
+
+.preview-content img {
+  max-width: 100%;
+  max-height: 90vh;
+  object-fit: contain;
+  border-radius: 4px;
+}
+
+.preview-close {
+  position: absolute;
+  top: -40px;
+  right: 0;
+  background: none;
+  border: none;
+  color: white;
+  font-size: 24px;
+  cursor: pointer;
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.preview-close:hover {
+  opacity: 0.8;
 }
 
 /* 占位消息 */
@@ -801,6 +1079,119 @@ export default {
   font-style: italic;
 }
 
+/* 红包消息 */
+.redpacket-content {
+  width: 200px;
+  background: linear-gradient(135deg, #fa9d3b 0%, #e75a4d 100%);
+  border-radius: 8px;
+  overflow: hidden;
+  cursor: pointer;
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.redpacket-content:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(231, 90, 77, 0.3);
+}
+
+.redpacket-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 12px 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.redpacket-icon {
+  font-size: 24px;
+  line-height: 1;
+}
+
+.redpacket-label {
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.redpacket-body {
+  padding: 10px 12px;
+  min-height: 40px;
+}
+
+.redpacket-remark {
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.redpacket-footer {
+  background: rgba(0, 0, 0, 0.1);
+  padding: 8px 12px;
+  display: flex;
+  align-items: center;
+}
+
+.redpacket-amount {
+  color: #fef3c7;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+/* 转账消息 */
+.transfer-content {
+  width: 200px;
+  background: linear-gradient(135deg, #07c160 0%, #06ad56 100%);
+  border-radius: 8px;
+  overflow: hidden;
+  cursor: pointer;
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.transfer-content:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(7, 193, 96, 0.3);
+}
+
+.transfer-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  background: rgba(0, 0, 0, 0.1);
+}
+
+.transfer-icon {
+  color: rgba(255, 255, 255, 0.95);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.transfer-label {
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.transfer-body {
+  padding: 16px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.transfer-amount {
+  color: white;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+}
+
+.transfer-remark {
+  color: rgba(255, 255, 255, 0.75);
+  font-size: 12px;
+}
+
 /* 通知消息 */
 .notice-text {
   background: rgba(0, 0, 0, 0.1);
@@ -808,6 +1199,27 @@ export default {
   padding: 4px 12px;
   border-radius: 4px;
   font-size: 13px;
+}
+
+/* 通知消息编辑模式 */
+.notice-message .edit-notice-textarea {
+  width: 200px;
+  min-height: 60px;
+  padding: 8px;
+  border: 2px solid rgb(7, 193, 96);
+  border-radius: 4px;
+  font-size: 13px;
+  font-family: inherit;
+  resize: vertical;
+  outline: none;
+  text-align: center;
+}
+
+.notice-message .edit-actions {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 8px;
 }
 
 /* 编辑模式 */
@@ -960,12 +1372,6 @@ export default {
   display: flex;
   align-items: center;
   justify-content: center;
-  opacity: 0;
-  transition: opacity 0.2s;
-}
-
-.message-avatar:hover .avatar-actions {
-  opacity: 1;
 }
 
 .avatar-action-btn {

@@ -293,21 +293,6 @@ body {
   background: #f9f9f9;
 }
 
-/* 预览区底部操作栏 */
-.preview-footer {
-  background: white;
-  border-top: 2px solid #07c160;
-  padding: 12px;
-  flex-shrink: 0;
-}
-
-.footer-top {
-  display: flex;
-  gap: 8px;
-  margin-bottom: 12px;
-  padding-bottom: 12px;
-  border-bottom: 1px solid #f0f0f0;
-}
 
 .footer-bottom {
   display: flex;

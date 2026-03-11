@@ -63,7 +63,7 @@ export const useChatStore = defineStore('chat', {
           company: char.company
         }))
 
-      this.chatData.users = newUsers
+      this.chatData.users.splice(0, this.chatData.users.length, ...newUsers)
     },
 
     addUser() {
@@ -79,6 +79,9 @@ export const useChatStore = defineStore('chat', {
     },
 
     removeUser(index) {
+      // Removing a user may cause IDs to become non-sequential.
+      // This is a known design constraint when using explicit numeric IDs in the UI.
+      // If you rely on sequential IDs elsewhere, consider re-indexing here or on-demand.
       this.chatData.users.splice(index, 1)
     },
 
@@ -87,9 +90,15 @@ export const useChatStore = defineStore('chat', {
     },
 
     // ============ 消息管理 ============
+    // 生成唯一消息 ID
+    _generateMessageId() {
+      return `msg-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`
+    },
+
     // 添加文字消息（指定发送者）
     addMessageText(content, userId) {
       this.chatData.messages.push({
+        id: this._generateMessageId(),
         type: 'text',
         content: content,
         userId: userId,
@@ -115,6 +124,7 @@ export const useChatStore = defineStore('chat', {
       }
       // 添加消息（默认左侧，isMe: false）
       this.chatData.messages.push({
+        id: this._generateMessageId(),
         type: 'text',
         content: content,
         userId: user.id,
@@ -124,6 +134,10 @@ export const useChatStore = defineStore('chat', {
 
     // 在指定位置插入消息
     insertMessage(index, message) {
+      // 如果消息没有 ID，为其生成一个
+      if (!message.id) {
+        message.id = this._generateMessageId()
+      }
       this.chatData.messages.splice(index, 0, message)
     },
 
@@ -201,8 +215,14 @@ export const useChatStore = defineStore('chat', {
       try {
         const res = await fetch(`/api/chats/${filename}`)
         const data = await res.json()
-        this.chatData = data
+        Object.assign(this.chatData, data)
         this.selectedChatFile = filename
+        // 为没有 ID 的消息生成唯一 ID
+        this.chatData.messages.forEach(msg => {
+          if (!msg.id) {
+            msg.id = this._generateMessageId()
+          }
+        })
       } catch (e) {
         console.error('加载聊天记录失败:', e)
         throw e
