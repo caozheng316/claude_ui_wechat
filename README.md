@@ -104,3 +104,24 @@ npm run dev
 - `transfer` - 转账消息
 - `emotion` - 表情包消息
 - `notice` - 时间通知
+
+## Bug 记录与技术债
+
+### 待重构项目
+
+#### 1. 保存聊天记录逻辑重构
+**问题**：当前保存逻辑使用文件名 query 参数传递，不够优雅
+**影响**：API 设计不规范，可能导致 URL 编码问题
+**建议方案**：
+- 使用请求体传递文件名
+- 或者使用 RESTful 风格的 URL 设计
+
+#### 2. 预览区域逻辑重构
+**问题**：`isMe` 字段语义不清晰（实际表示"是否在右侧"，而非"是否是我"）
+**影响**：代码可读性差，容易引起误解
+**建议方案**：
+- 将 `isMe` 字段重命名为 `isRight` 或 `position`
+- 更新所有相关组件：WechatChatRenderer.vue、chatStore.js、messageTypes/index.js
+- 更新 CSS 类名 `.message-me` 为 `.message-right`
+
+---

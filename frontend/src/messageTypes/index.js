@@ -93,14 +93,14 @@ export function getMessageTypeConfig(key) {
  * 对于 text 和 notice 类型，content 放在消息根层级
  * 对于其他类型，特定字段放在 data 对象中
  */
-export function createMessage(typeKey, userId, data = {}) {
+export function createMessage(typeKey, userId, data = {}, isRight = false) {
   const config = getMessageTypeConfig(typeKey)
   const message = {
     type: typeKey,
     userId: userId,
-    isMe: false
+    isMe: isRight  // isRight 直接赋值给 isMe
   }
-  
+
   // text 和 notice 类型：content 放在根层级
   if (typeKey === 'text' || typeKey === 'notice') {
     message.content = data.content || ''
@@ -113,6 +113,6 @@ export function createMessage(typeKey, userId, data = {}) {
     // 其他类型：所有数据放在 data 中
     message.data = { ...config.defaultData, ...data }
   }
-  
+
   return message
 }

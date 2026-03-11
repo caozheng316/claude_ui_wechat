@@ -263,6 +263,25 @@ export const useChatStore = defineStore('chat', {
       }
     },
 
+    async renameChat(oldFilename, newFilename) {
+      try {
+        const res = await fetch(`/api/chats/${encodeURIComponent(oldFilename)}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ newFilename })
+        })
+        if (res.ok) {
+          await this.loadChatList()
+          return true
+        }
+        const error = await res.json()
+        throw new Error(error.detail || '重命名失败')
+      } catch (e) {
+        console.error('重命名失败:', e)
+        throw e
+      }
+    },
+
     // ============ 导出截图 ============
     async exportImage(imageData, filename) {
       try {

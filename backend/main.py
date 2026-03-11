@@ -150,9 +150,14 @@ async def get_chat(filename: str):
         return json.loads(content)
 
 @app.post("/api/chats")
-async def create_chat(chat_data: ChatData):
+async def create_chat(chat_data: ChatData, filename: Optional[str] = None):
     """创建聊天记录"""
-    filename = f"chat_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json"
+    # 如果没有提供文件名，则自动生成
+    if not filename:
+        filename = f"chat_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json"
+    elif not filename.endswith('.json'):
+        filename = filename + '.json'
+
     filepath = os.path.join(CHATS_DIR, filename)
 
     async with aiofiles.open(filepath, "w", encoding="utf-8") as f:
@@ -161,11 +166,25 @@ async def create_chat(chat_data: ChatData):
     return {"filename": filename, "message": "聊天记录创建成功"}
 
 @app.put("/api/chats/{filename}")
-async def update_chat(filename: str, chat_data: ChatData):
-    """更新聊天记录"""
+async def update_chat(filename: str, chat_data: Optional[ChatData] = None, newFilename: Optional[str] = None):
+    """更新聊天记录或重命名文件"""
     filepath = os.path.join(CHATS_DIR, filename)
     if not os.path.exists(filepath):
         raise HTTPException(status_code=404, detail="聊天记录不存在")
+
+    # 如果提供了 newFilename，则执行重命名操作
+    if newFilename:
+        if not newFilename.endswith('.json'):
+            newFilename = newFilename + '.json'
+        new_filepath = os.path.join(CHATS_DIR, newFilename)
+        if os.path.exists(new_filepath):
+            raise HTTPException(status_code=400, detail="目标文件名已存在")
+        os.rename(filepath, new_filepath)
+        return {"filename": newFilename, "message": "重命名成功"}
+
+    # 否则更新聊天内容
+    if chat_data is None:
+        raise HTTPException(status_code=400, detail="需要提供聊天数据")
 
     async with aiofiles.open(filepath, "w", encoding="utf-8") as f:
         await f.write(json.dumps(chat_data.model_dump(), ensure_ascii=False, indent=2))

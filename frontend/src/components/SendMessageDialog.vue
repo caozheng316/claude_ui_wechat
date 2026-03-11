@@ -19,6 +19,18 @@
         </span>
       </div>
 
+      <!-- 左右位置选择 -->
+      <div class="position-selector">
+        <label class="position-option">
+          <input type="radio" v-model="isRight" :value="false" />
+          <span>⬅️ 左侧（对方）</span>
+        </label>
+        <label class="position-option">
+          <input type="radio" v-model="isRight" :value="true" />
+          <span>➡️ 右侧（我）</span>
+        </label>
+      </div>
+
       <!-- 文字消息编辑区 -->
       <div class="editor-area">
         <!-- 文字消息 -->
@@ -133,6 +145,7 @@ export default {
   data() {
     return {
       selectedType: 'text',
+      isRight: false,  // false=左侧，true=右侧
       textContent: '',
       // 图片消息
       imageFile: null,
@@ -212,8 +225,8 @@ export default {
           break
       }
 
-      // 创建消息
-      const message = createMessage(this.selectedType, user.id, messageData)
+      // 创建消息，传入 isRight 参数
+      const message = createMessage(this.selectedType, user.id, messageData, this.isRight)
 
       this.$emit('send', message, user)
       this.close()
@@ -249,6 +262,7 @@ export default {
 
     resetData() {
       this.selectedType = 'text'
+      this.isRight = false
       this.textContent = ''
       this.imageFile = null
       this.imagePreview = ''
@@ -296,6 +310,30 @@ export default {
   border-top: 1px solid #eee;
   border-bottom: 1px solid #eee;
   margin-bottom: 16px;
+}
+
+.position-selector {
+  display: flex;
+  gap: 16px;
+  padding: 8px 0;
+  margin-bottom: 16px;
+}
+
+.position-option {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  font-size: 14px;
+  color: #333;
+}
+
+.position-option input[type="radio"] {
+  cursor: pointer;
+}
+
+.position-option:hover {
+  color: #07c160;
 }
 
 .type-tag {
