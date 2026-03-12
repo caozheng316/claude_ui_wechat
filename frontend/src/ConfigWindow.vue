@@ -1,108 +1,86 @@
 <template>
   <div id="config-window">
-    <!-- 主内容区：预览区 + 右侧 3 面板 -->
+    <!-- 主内容区：预览区 + 右侧面板 -->
     <main class="app-main">
 
       <!-- 1. 预览区（左侧） -->
       <aside class="panel preview-panel">
-        <div class="panel-content">
-          <div class="preview-container">
-            <WechatChatRenderer
-              :chat-data="chatData"
-              ref="chatRenderer"
-              @add-message="addMessage"
-              @edit-message="editMessage"
-              @delete-message="deleteMessage"
-            />
-          </div>
+        <div class="preview-container">
+          <WechatChatRenderer
+            :chat-data="chatData"
+            ref="chatRenderer"
+            @add-message="addMessage"
+            @edit-message="editMessage"
+            @delete-message="deleteMessage"
+          />
         </div>
       </aside>
 
-      <!-- 右侧面板容器 -->
-      <div class="right-panels">
+      <!-- 2. 右侧面板（人物库 + 设置） -->
+      <aside class="panel right-panel">
         <!-- 人物库 -->
-        <aside class="panel character-panel">
-          <div class="panel-content" style="padding: 0; display: flex; flex-direction: column;">
-            <CharacterLibrary ref="characterLibrary" />
+        <div class="character-section">
+          <CharacterLibrary ref="characterLibrary" />
+        </div>
+
+        <!-- 分割线 -->
+        <div class="panel-divider"></div>
+
+        <!-- 人物库操作 -->
+        <div class="setting-section">
+          <div class="button-grid">
+            <button @click="$refs.characterLibrary?.addCharacter()" class="btn-secondary btn-sm">添加人物</button>
+            <button @click="$refs.characterLibrary?.addTimeNotice()" class="btn-secondary btn-sm">添加时间</button>
+            <button @click="openRenderWindow" class="btn-secondary btn-sm">新窗口</button>
           </div>
-        </aside>
+        </div>
 
-        <!-- 设置面板 -->
-        <aside class="panel settings-panel">
-          <div class="panel-content">
-            <!-- 人物库操作 -->
-            <div class="setting-section">
-              <h3 class="setting-title">👥 人物库操作</h3>
-              <div class="button-grid">
-                <button @click="$refs.characterLibrary?.refreshLibrary()" class="btn-secondary btn-sm">🔄 刷新</button>
-                <button @click="$refs.characterLibrary?.addCharacter()" class="btn-secondary btn-sm">➕ 添加人物</button>
-                <button @click="$refs.characterLibrary?.addTimeNotice()" class="btn-secondary btn-sm">🕐 添加时间</button>
-              </div>
-            </div>
+        <!-- 分割线 -->
+        <div class="setting-divider"></div>
 
-            <!-- 分割线 -->
-            <div class="setting-divider"></div>
-
-            <!-- 界面风格 -->
-            <div class="setting-section">
-              <h3 class="setting-title">📱 界面风格</h3>
-              <select v-model="chatData.style" class="setting-select">
-                <option value="android">🤖 Android</option>
-                <option value="windows">💻 Windows</option>
-              </select>
-            </div>
-
-            <!-- 聊天类型 -->
-            <div class="setting-section">
-              <h3 class="setting-title">💬 聊天类型</h3>
-              <select v-model="chatData.chatType" class="setting-select">
-                <option value="private">💬 私聊</option>
-                <option value="group">👥 群聊</option>
-              </select>
-            </div>
-
-            <!-- 分割线 -->
-            <div class="setting-divider"></div>
-
-            <!-- 快捷操作 -->
-            <div class="setting-section">
-              <h3 class="setting-title">⚡ 快捷操作</h3>
-              <div class="button-grid">
-                <button @click="refreshPreview" class="btn-secondary btn-sm">🔄 刷新</button>
-                <button @click="openRenderWindow" class="btn-secondary btn-sm">🖼️ 新窗口</button>
-                <button @click="resetChat" class="btn-secondary btn-sm">🗑️ 重置</button>
-              </div>
-            </div>
-
-            <!-- 分割线 -->
-            <div class="setting-divider"></div>
-
-            <!-- 数据管理 -->
-            <div class="setting-section">
-              <h3 class="setting-title">💾 数据管理</h3>
-              <!-- 聊天记录选择器 -->
-              <div class="chat-file-select">
-                <select v-model="selectedChatFile" @change="loadSelectedChat" class="setting-select chat-select-custom">
-                  <option value="">选择聊天记录...</option>
-                  <option v-for="chat in chatListWithDisplay" :key="chat.filename" :value="chat.filename">
-                    {{ chat.displayName }}
-                  </option>
-                </select>
-                <button @click="refreshChatList" class="btn-icon" title="刷新">🔄</button>
-              </div>
-              <!-- 操作按钮 -->
-              <div class="button-group chat-actions">
-                <button @click="renameCurrentFile" class="btn-secondary btn-block" :disabled="!selectedChatFile">✏️ 重命名</button>
-                <button @click="deleteCurrentFile" class="btn-secondary btn-block" :disabled="!selectedChatFile">🗑️ 删除</button>
-              </div>
-              <div class="button-group">
-                <button @click="saveChatWithDialog" class="btn-success btn-block">💾 保存</button>
-                <button @click="exportImage" class="btn-primary btn-block">📷 导出</button>
-              </div>
-            </div>
+        <!-- 界面风格与聊天类型 -->
+        <div class="setting-section">
+          <div class="select-row">
+            <select v-model="chatData.style" class="setting-select">
+              <option value="android">Android</option>
+              <option value="windows">Windows</option>
+            </select>
+            <select v-model="chatData.chatType" class="setting-select">
+              <option value="private">私聊</option>
+              <option value="group">群聊</option>
+            </select>
           </div>
-        </aside>
-      </div>
+        </div>
+
+        <!-- 分割线 -->
+        <div class="setting-divider"></div>
+
+        <!-- 数据管理 -->
+        <div class="setting-section">
+          <h3 class="setting-title">数据管理</h3>
+          <!-- 聊天记录选择器 -->
+          <div class="chat-file-select">
+            <select v-model="selectedChatFile" @change="loadSelectedChat" class="setting-select chat-select-custom">
+              <option value="">选择聊天记录...</option>
+              <option v-for="chat in chatListWithDisplay" :key="chat.filename" :value="chat.filename">
+                {{ chat.displayName }}
+              </option>
+            </select>
+          </div>
+          <!-- 操作按钮 -->
+          <div class="button-group chat-actions">
+            <button @click="renameCurrentFile" class="btn-secondary btn-block" :disabled="!selectedChatFile">✏️ 重命名</button>
+            <button @click="deleteCurrentFile" class="btn-secondary btn-block" :disabled="!selectedChatFile">🗑️ 删除</button>
+          </div>
+          <div class="button-group">
+            <button @click="newChat" class="btn-secondary btn-block">📄 新建</button>
+            <button @click="saveChatWithDialog" class="btn-success btn-block">💾 保存</button>
+          </div>
+          <div class="button-group">
+            <button @click="exportImage" class="btn-primary btn-block">📷 导出</button>
+          </div>
+        </div>
+      </aside>
 
     </main>
   </div>
@@ -150,6 +128,7 @@ export default {
     this.loadEmoticons()
     this.loadChatList()
     this.setupDataSync()
+    this.setupFocusRefresh()
   },
   methods: {
     // 解析聊天文件名，提取"我"、"对方"、日期
@@ -220,6 +199,17 @@ export default {
       this.$watch('chatData', (newData) => {
         localStorage.setItem('chatData', JSON.stringify(newData))
       }, { deep: true })
+    },
+
+    // 窗口聚焦时自动刷新数据
+    setupFocusRefresh() {
+      window.addEventListener('focus', () => {
+        // 窗口获得焦点时刷新聊天记录和人物库
+        this.loadChatList()
+        this.store.loadCharacters()
+        this.loadAvatars()
+        this.loadEmoticons()
+      })
     },
 
     async loadAvatars() {
@@ -438,24 +428,10 @@ export default {
         alert('加载失败：' + e.message)
       }
     },
-    refreshChatList() {
-      this.loadChatList()
-      alert('已刷新')
-    },
-    resetChat() {
-      if (confirm('确定要重置所有数据吗？')) {
-        this.store.resetChatData()
-      }
-    },
-
-    refreshPreview() {
-      const container = this.$refs.chatRenderer?.$el
-      if (container) {
-        container.style.opacity = '0.5'
-        setTimeout(() => {
-          container.style.opacity = '1'
-        }, 100)
-      }
+    newChat() {
+      // 新建空白聊天，重置消息和用户，但保留当前设置
+      this.store.resetChatData()
+      this.selectedChatFile = ''
     },
     async exportImage() {
       try {
@@ -530,14 +506,14 @@ body {
   background: #fff;
 }
 
-/* 主内容区：预览区 + 3 面板 */
+/* 主内容区：预览区 + 右侧面板 */
 .app-main {
   display: flex;
   flex: 1;
   overflow: hidden;
 }
 
-/* 预览区 - 左侧，占据所有剩余空间（包含底部操作栏） */
+/* 预览区 - 左侧 */
 .preview-panel {
   flex: 1;
   min-width: 400px;
@@ -546,11 +522,6 @@ body {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-}
-
-.panel-content {
-  flex: 1;
-  overflow-y: auto;
   padding: 12px;
 }
 
@@ -558,41 +529,39 @@ body {
   background: rgb(243, 243, 243);
   border-radius: 8px;
   overflow: hidden;
-  margin-bottom: 12px;
   padding: 20px;
   display: flex;
   justify-content: center;
+  flex: 1;
+  min-height: 0;
 }
 
-/* 右侧面板容器 - 固定总宽度 600px (300+300) */
-.right-panels {
-  display: flex;
+/* 右侧面板 - 固定宽度 400px */
+.right-panel {
+  width: 400px;
   flex-shrink: 0;
-  width: 600px;
-}
-
-.panel {
+  background: #f9f9f9;
   display: flex;
   flex-direction: column;
-  border-right: 1px solid #e0e0e0;
+  overflow-y: auto;
+  padding: 12px;
+}
+
+/* 人物库区域 */
+.character-section {
+  flex: 1;
+  min-height: 300px;
   overflow: hidden;
-  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
 }
 
-.panel:last-child {
-  border-right: none;
-}
-
-/* 人物库 */
-.character-panel {
-  width: 300px;
-  border-right: 1px solid #e0e0e0;
-}
-
-/* 设置面板 */
-.settings-panel {
-  width: 300px;
-  background: #f9f9f9;
+/* 面板分割线 */
+.panel-divider {
+  height: 2px;
+  background: #d0d0d0;
+  margin: 12px 0;
 }
 
 /* 设置区域样式 */
@@ -632,6 +601,15 @@ body {
   height: 1px;
   background: #e0e0e0;
   margin: 16px 0;
+}
+
+.select-row {
+  display: flex;
+  gap: 8px;
+}
+
+.select-row .setting-select {
+  flex: 1;
 }
 
 .chat-file-select {

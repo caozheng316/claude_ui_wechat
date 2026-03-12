@@ -1,5 +1,5 @@
 {
-  "title": "测试聊天",
+  "title": "微信聊天",
   "chatType": "private",
   "style": "android",
   "appearance": {
@@ -17,15 +17,15 @@
   "users": [
     {
       "id": 1,
-      "name": "我",
-      "avatar": "",
-      "isMe": true,
+      "name": "宋琴 - 风入松维权控价打假",
+      "avatar": "/avatars/自己/宋琴 - 风入松维权控价打假.jpg",
+      "isMe": false,
       "company": null
     },
     {
       "id": 2,
-      "name": "测试用户",
-      "avatar": "",
+      "name": "船长",
+      "avatar": "/avatars/自己/船长.jpg",
       "isMe": false,
       "company": null
     }
@@ -33,12 +33,17 @@
   "messages": [
     {
       "type": "text",
-      "content": "你好！",
+      "content": "早啊",
       "userId": 1
     },
     {
+      "type": "notice",
+      "content": "07:25",
+      "isSystem": true
+    },
+    {
       "type": "text",
-      "content": "你好，有什么事吗？",
+      "content": "早",
       "userId": 2
     }
   ]

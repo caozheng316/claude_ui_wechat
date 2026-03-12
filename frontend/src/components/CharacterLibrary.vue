@@ -1,15 +1,5 @@
 <template>
   <div class="character-library">
-    <!-- 顶部工具栏 -->
-    <div class="library-toolbar">
-      <h3 class="section-title">👥 人物库</h3>
-      <div class="toolbar-actions">
-        <button @click="refreshLibrary" class="btn-secondary btn-sm">🔄 刷新</button>
-        <button @click="addCharacter" class="btn-primary btn-sm">➕ 添加人物</button>
-        <button @click="addTimeNotice" class="btn-primary btn-sm">🕐 添加时间</button>
-      </div>
-    </div>
-
     <!-- 人物列表（树形结构） -->
     <div class="character-list">
       <!-- 根目录分组 -->
@@ -96,13 +86,6 @@
       <div v-if="allCharacters.length === 0" class="empty-state">
         <p>暂无人物</p>
         <p class="hint">点击"添加人物"或拖拽图片到此处</p>
-      </div>
-    </div>
-
-    <!-- 底部状态栏 -->
-    <div class="library-footer">
-      <div class="footer-center">
-        <span class="hint">点击人物直接发送消息</span>
       </div>
     </div>
 
@@ -373,13 +356,42 @@ export default {
       const char = this.allCharacters.find(c => c.id === charId)
       if (!char) return
 
-      const confirmed = confirm(`确定要删除"${char.nickname}"吗？此操作不可恢复。`)
-      if (confirmed) {
+      // 使用自定义确认对话框而不是原生 confirm()
+      const dialog = document.createElement('div')
+      dialog.innerHTML = `
+        <div style="position: fixed; inset: 0; background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; z-index: 999999;">
+          <div style="background: white; padding: 24px; border-radius: 12px; width: 320px; box-shadow: 0 4px 20px rgba(0,0,0,0.2);">
+            <h3 style="margin: 0 0 16px 0; font-size: 18px;">确认删除</h3>
+            <p style="margin: 0 0 20px 0; color: #666; font-size: 14px;">确定要删除"${char.nickname}"吗？此操作不可恢复。</p>
+            <div style="display: flex; gap: 8px; justify-content: flex-end;">
+              <button id="confirm-cancel" style="padding: 8px 16px; border: 1px solid #ddd; background: white; border-radius: 4px; cursor: pointer; font-size: 14px;">取消</button>
+              <button id="confirm-ok" style="padding: 8px 16px; border: none; background: #ef4444; color: white; border-radius: 4px; cursor: pointer; font-size: 14px;">删除</button>
+            </div>
+          </div>
+        </div>
+      `
+      document.body.appendChild(dialog)
+
+      const cancelBtn = dialog.querySelector('#confirm-cancel')
+      const okBtn = dialog.querySelector('#confirm-ok')
+
+      const cleanup = () => document.body.removeChild(dialog)
+
+      cancelBtn.onclick = () => cleanup()
+
+      okBtn.onclick = async () => {
+        cleanup()
         const success = await this.store.deleteCharacter(charId, charPath)
         if (success) {
           this.refreshLibrary()
         } else {
           alert('删除失败')
+        }
+      }
+
+      dialog.onkeydown = (e) => {
+        if (e.key === 'Escape') {
+          cleanup()
         }
       }
     },
@@ -425,33 +437,14 @@ export default {
   display: flex;
   flex-direction: column;
   height: 100%;
-}
-
-.library-toolbar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 12px;
-  border-bottom: 1px solid #e0e0e0;
-  flex-shrink: 0;
-}
-
-.section-title {
-  font-size: 14px;
-  font-weight: bold;
-  color: #333;
-  margin: 0;
-}
-
-.toolbar-actions {
-  display: flex;
-  gap: 8px;
+  min-height: 300px;
 }
 
 .character-list {
   flex: 1;
   overflow-y: auto;
   padding: 8px;
+  min-height: 0;
 }
 
 .group-section {
@@ -565,17 +558,23 @@ export default {
 .char-actions {
   display: flex;
   justify-content: center;
+  pointer-events: auto;
+  z-index: 10000;
+  position: relative;
 }
 
 .btn-delete-icon {
   background: none;
   border: none;
   font-size: 18px;
-  cursor: pointer;
+  cursor: pointer !important;
   opacity: 0.6;
   transition: all 0.2s;
   padding: 4px;
   border-radius: 4px;
+  z-index: 10000;
+  pointer-events: auto !important;
+  position: relative;
 }
 
 .btn-delete-icon:hover {
@@ -596,26 +595,6 @@ export default {
 .empty-state .hint {
   font-size: 12px;
   color: #bbb;
-}
-
-.library-footer {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  padding: 12px;
-  border-top: 2px solid #07c160;
-  background: white;
-  flex-shrink: 0;
-}
-
-.footer-center {
-  text-align: center;
-}
-
-.selected-count {
-  font-size: 13px;
-  color: #07c160;
-  font-weight: bold;
 }
 
 .hint {

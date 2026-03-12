@@ -1,18 +1,29 @@
 <template>
   <div class="wechat-chat" :class="chatData.style">
     <!-- 状态栏 (仅 Android 风格显示) -->
-    <div class="status-bar" v-if="chatData.style === 'android'">
+    <div class="status-bar" v-if="chatData.style === 'android'" @mouseenter="hoverStatusBar = true" @mouseleave="hoverStatusBar = false">
       <div class="status-bar-left">
-        <span class="time">{{ chatData.appearance.phoneTime }}</span>
+        <!-- 时间显示 -->
+        <span class="time">
+          {{ chatData.appearance.phoneTime }}
+        </span>
+      </div>
+      <!-- 状态栏编辑按钮（悬浮显示在中间） -->
+      <div class="status-bar-actions" v-if="hoverStatusBar">
+        <button @click="editStatusBar" class="status-bar-action-btn" title="编辑状态栏">✏️</button>
       </div>
       <div class="status-bar-right">
+        <!-- 信号显示 -->
         <span class="signal" v-if="chatData.appearance.networkType !== 'WiFi'">
           <span v-for="i in 4" :key="i" class="signal-bar" :class="{ active: i <= chatData.appearance.signal }"></span>
         </span>
+        <!-- 网络类型显示 -->
         <span class="network">{{ chatData.appearance.networkType }}</span>
+        <!-- WiFi 信号显示 -->
         <span class="wifi-signal" v-if="chatData.appearance.networkType === 'WiFi'">
           <span v-for="i in 3" :key="i" class="wifi-bar" :class="{ active: i <= chatData.appearance.wifiSignal }"></span>
         </span>
+        <!-- 电池显示 -->
         <span class="battery">
           <svg class="battery-icon" viewBox="0 0 24 24" :class="{ charging: chatData.appearance.charging }">
             <rect x="2" y="7" width="16" height="10" rx="2" ry="2" fill="none" stroke="currentColor" stroke-width="2"/>
@@ -33,11 +44,15 @@
           </svg>
         </button>
       </div>
-      <div class="title-bar-center">
+      <!-- 标题栏中心：聊天标题 + 听筒模式图标 -->
+      <div class="title-bar-center" @mouseenter="hoverTitleIndex = true" @mouseleave="hoverTitleIndex = false">
         <span class="title">{{ chatData.title }}</span>
-        <span class="unread" v-if="chatData.appearance.unreadCount > 0">
-          {{ chatData.appearance.unreadCount }}
-        </span>
+        <!-- 听筒模式图标（选中时显示） -->
+        <span v-if="chatData.appearance.earpieceMode" class="earpiece-icon" title="听筒模式">🔇</span>
+        <!-- 悬停编辑按钮 -->
+        <div class="title-actions" v-if="hoverTitleIndex">
+          <button @click="editTitle" class="title-action-btn" title="编辑标题">✏️</button>
+        </div>
       </div>
       <div class="title-bar-right">
         <button class="more-btn">
@@ -404,6 +419,8 @@ export default {
     return {
       hoverAvatarIndex: null,   // 头像悬停状态
       hoverBubbleIndex: null,   // 气泡悬停状态
+      hoverTitleIndex: false,   // 标题栏悬停状态
+      hoverStatusBar: false,    // 状态栏悬停状态
       editingIndex: -1,
       editTempContent: '',
       editingMessageIndex: null,  // 弹窗编辑模式
@@ -543,8 +560,206 @@ export default {
 
     // 确认删除
     confirmDelete(index) {
-      if (confirm('确定要删除这条消息吗？')) {
+      // 使用自定义确认对话框而不是原生 confirm()
+      const dialog = document.createElement('div')
+      dialog.innerHTML = `
+        <div style="position: fixed; inset: 0; background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; z-index: 999999;">
+          <div style="background: white; padding: 24px; border-radius: 12px; width: 320px; box-shadow: 0 4px 20px rgba(0,0,0,0.2);">
+            <h3 style="margin: 0 0 16px 0; font-size: 18px;">确认删除</h3>
+            <p style="margin: 0 0 20px 0; color: #666; font-size: 14px;">确定要删除这条消息吗？</p>
+            <div style="display: flex; gap: 8px; justify-content: flex-end;">
+              <button id="confirm-cancel" style="padding: 8px 16px; border: 1px solid #ddd; background: white; border-radius: 4px; cursor: pointer; font-size: 14px;">取消</button>
+              <button id="confirm-ok" style="padding: 8px 16px; border: none; background: #ef4444; color: white; border-radius: 4px; cursor: pointer; font-size: 14px;">删除</button>
+            </div>
+          </div>
+        </div>
+      `
+      document.body.appendChild(dialog)
+
+      const cancelBtn = dialog.querySelector('#confirm-cancel')
+      const okBtn = dialog.querySelector('#confirm-ok')
+
+      const cleanup = () => document.body.removeChild(dialog)
+
+      cancelBtn.onclick = () => cleanup()
+
+      okBtn.onclick = () => {
+        cleanup()
         this.$emit('delete-message', index)
+      }
+
+      dialog.onkeydown = (e) => {
+        if (e.key === 'Escape') {
+          cleanup()
+        }
+      }
+    },
+
+    // ============ 标题和状态栏编辑 ============
+    // 编辑聊天标题
+    editTitle() {
+      const dialog = document.createElement('div')
+      dialog.innerHTML = `
+        <div style="position: fixed; inset: 0; background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; z-index: 999999;">
+          <div style="background: white; padding: 24px; border-radius: 12px; width: 400px; box-shadow: 0 4px 20px rgba(0,0,0,0.2);">
+            <h3 style="margin: 0 0 16px 0; font-size: 18px;">编辑聊天信息</h3>
+            <div style="margin-bottom: 16px;">
+              <label style="display: block; margin-bottom: 4px; font-size: 14px; color: #666;">聊天标题：</label>
+              <input id="edit-title-input" type="text" value="${this.chatData.title}" style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px; font-size: 14px;" />
+            </div>
+            <div style="margin-bottom: 16px; padding: 12px; background: #f5f5f5; border-radius: 4px;">
+              <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                <input id="earpiece-mode-checkbox" type="checkbox" ${this.chatData.appearance.earpieceMode ? 'checked' : ''} />
+                <span style="font-size: 14px; color: #333;">👂 听筒模式</span>
+              </label>
+            </div>
+            <div style="display: flex; gap: 8px; justify-content: flex-end;">
+              <button id="title-cancel" style="padding: 8px 16px; border: 1px solid #ddd; background: white; border-radius: 4px; cursor: pointer;">取消</button>
+              <button id="title-save" style="padding: 8px 16px; border: none; background: #07c160; color: white; border-radius: 4px; cursor: pointer;">确定</button>
+            </div>
+          </div>
+        </div>
+      `
+      document.body.appendChild(dialog)
+
+      const cancelBtn = dialog.querySelector('#title-cancel')
+      const saveBtn = dialog.querySelector('#title-save')
+      const titleInput = dialog.querySelector('#edit-title-input')
+      const earpieceCheckbox = dialog.querySelector('#earpiece-mode-checkbox')
+
+      const cleanup = () => document.body.removeChild(dialog)
+
+      cancelBtn.onclick = () => cleanup()
+
+      saveBtn.onclick = () => {
+        const newTitle = titleInput.value.trim()
+        if (newTitle) {
+          this.chatData.title = newTitle
+        }
+        this.store.updateAppearance({ earpieceMode: earpieceCheckbox.checked })
+        cleanup()
+      }
+
+      dialog.onkeydown = (e) => {
+        if (e.key === 'Escape') cleanup()
+      }
+    },
+
+    // 编辑状态栏（统一弹窗）
+    editStatusBar() {
+      const dialog = document.createElement('div')
+      dialog.innerHTML = `
+        <div style="position: fixed; inset: 0; background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; z-index: 999999;">
+          <div style="background: white; padding: 24px; border-radius: 12px; width: 400px; box-shadow: 0 4px 20px rgba(0,0,0,0.2);">
+            <h3 style="margin: 0 0 16px 0; font-size: 18px;">编辑状态栏</h3>
+
+            <!-- 时间 -->
+            <div style="margin-bottom: 12px;">
+              <label style="display: block; margin-bottom: 4px; font-size: 14px; color: #666;">时间显示：</label>
+              <input id="status-time" type="text" value="${this.chatData.appearance.phoneTime}" style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px; font-size: 14px;" placeholder="14:25" />
+            </div>
+
+            <!-- 网络类型 -->
+            <div style="margin-bottom: 12px;">
+              <label style="display: block; margin-bottom: 4px; font-size: 14px; color: #666;">网络类型：</label>
+              <select id="status-network" style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px; font-size: 14px;">
+                <option value="WiFi" ${this.chatData.appearance.networkType === 'WiFi' ? 'selected' : ''}>WiFi</option>
+                <option value="5G" ${this.chatData.appearance.networkType === '5G' ? 'selected' : ''}>5G</option>
+                <option value="4G" ${this.chatData.appearance.networkType === '4G' ? 'selected' : ''}>4G</option>
+              </select>
+            </div>
+
+            <!-- WiFi 信号（仅当网络类型为 WiFi 时显示） -->
+            <div style="margin-bottom: 12px;" id="wifi-signal-group" ${this.chatData.appearance.networkType !== 'WiFi' ? 'style="display:none;"' : ''}>
+              <label style="display: block; margin-bottom: 4px; font-size: 14px; color: #666;">WiFi 信号强度：</label>
+              <select id="status-wifi" style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px; font-size: 14px;">
+                <option value="3" ${this.chatData.appearance.wifiSignal === 3 ? 'selected' : ''}>满格 (3)</option>
+                <option value="2" ${this.chatData.appearance.wifiSignal === 2 ? 'selected' : ''}>中 (2)</option>
+                <option value="1" ${this.chatData.appearance.wifiSignal === 1 ? 'selected' : ''}>弱 (1)</option>
+              </select>
+            </div>
+
+            <!-- 移动信号（仅当网络类型不为 WiFi 时显示） -->
+            <div style="margin-bottom: 12px;" id="mobile-signal-group" ${this.chatData.appearance.networkType === 'WiFi' ? 'style="display:none;"' : ''}>
+              <label style="display: block; margin-bottom: 4px; font-size: 14px; color: #666;">移动信号强度：</label>
+              <select id="status-signal" style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px; font-size: 14px;">
+                <option value="4" ${this.chatData.appearance.signal === 4 ? 'selected' : ''}>满格 (4)</option>
+                <option value="3" ${this.chatData.appearance.signal === 3 ? 'selected' : ''}>中 (3)</option>
+                <option value="2" ${this.chatData.appearance.signal === 2 ? 'selected' : ''}>弱 (2)</option>
+                <option value="1" ${this.chatData.appearance.signal === 1 ? 'selected' : ''}>无 (1)</option>
+              </select>
+            </div>
+
+            <!-- 电池电量 -->
+            <div style="margin-bottom: 12px;">
+              <label style="display: block; margin-bottom: 4px; font-size: 14px; color: #666;">电池电量：</label>
+              <input id="status-battery" type="number" value="${this.chatData.appearance.battery}" min="0" max="100" style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px; font-size: 14px;" />
+            </div>
+
+            <!-- 充电状态 -->
+            <div style="margin-bottom: 16px; padding: 12px; background: #f5f5f5; border-radius: 4px;">
+              <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                <input id="charging-checkbox" type="checkbox" ${this.chatData.appearance.charging ? 'checked' : ''} />
+                <span style="font-size: 14px; color: #333;">🔌 充电中</span>
+              </label>
+            </div>
+
+            <div style="display: flex; gap: 8px; justify-content: flex-end;">
+              <button id="status-cancel" style="padding: 8px 16px; border: 1px solid #ddd; background: white; border-radius: 4px; cursor: pointer;">取消</button>
+              <button id="status-save" style="padding: 8px 16px; border: none; background: #07c160; color: white; border-radius: 4px; cursor: pointer;">确定</button>
+            </div>
+          </div>
+        </div>
+      `
+      document.body.appendChild(dialog)
+
+      const cancelBtn = dialog.querySelector('#status-cancel')
+      const saveBtn = dialog.querySelector('#status-save')
+      const networkSelect = dialog.querySelector('#status-network')
+      const wifiSignalGroup = dialog.querySelector('#wifi-signal-group')
+      const mobileSignalGroup = dialog.querySelector('#mobile-signal-group')
+
+      const cleanup = () => document.body.removeChild(dialog)
+
+      // 网络类型切换时显示/隐藏 WiFi/移动信号选项
+      networkSelect.onchange = () => {
+        if (networkSelect.value === 'WiFi') {
+          wifiSignalGroup.style.display = 'block'
+          mobileSignalGroup.style.display = 'none'
+        } else {
+          wifiSignalGroup.style.display = 'none'
+          mobileSignalGroup.style.display = 'block'
+        }
+      }
+
+      cancelBtn.onclick = () => cleanup()
+
+      saveBtn.onclick = () => {
+        const timeInput = dialog.querySelector('#status-time')
+        const wifiInput = dialog.querySelector('#status-wifi')
+        const signalInput = dialog.querySelector('#status-signal')
+        const batteryInput = dialog.querySelector('#status-battery')
+        const chargingCheckbox = dialog.querySelector('#charging-checkbox')
+
+        const updates = {
+          phoneTime: timeInput.value,
+          networkType: networkSelect.value,
+          battery: parseInt(batteryInput.value) || 85,
+          charging: chargingCheckbox.checked
+        }
+
+        if (networkSelect.value === 'WiFi') {
+          updates.wifiSignal = parseInt(wifiInput.value)
+        } else {
+          updates.signal = parseInt(signalInput.value)
+        }
+
+        this.store.updateAppearance(updates)
+        cleanup()
+      }
+
+      dialog.onkeydown = (e) => {
+        if (e.key === 'Escape') cleanup()
       }
     },
 
@@ -631,6 +846,7 @@ export default {
 
 /* ========================================
    状态栏
+   控制：状态栏高度（已测试：47px→147px 会让状态栏变高，但不是聊天内容到时间的距离）
    ======================================== */
 .status-bar {
   height: 47px;
@@ -643,6 +859,7 @@ export default {
   font-size: 14px;
   font-weight: 500;
   flex-shrink: 0;
+  position: relative;
 }
 
 .status-bar-left,
@@ -703,6 +920,36 @@ export default {
   gap: 4px;
 }
 
+/* 状态栏编辑按钮（悬浮显示在中间） */
+.status-bar-actions {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  gap: 4px;
+  background: white;
+  padding: 4px 8px;
+  border-radius: 4px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  z-index: 100;
+}
+
+.status-bar-action-btn {
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 14px;
+  background: transparent;
+  transition: all 0.2s;
+}
+
+.status-bar-action-btn:hover {
+  background: #f0f0f0;
+}
+
 .battery-icon {
   width: 24px;
   height: 12px;
@@ -720,6 +967,7 @@ export default {
 
 /* ========================================
    标题栏
+   控制：标题栏高度（已测试：增加高度会让标题栏变高，但不是聊天内容到时间的距离）
    ======================================== */
 .title-bar {
   height: 50px;
@@ -741,12 +989,57 @@ export default {
   flex: 1;
   text-align: center;
   position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
 }
 
 .title {
   font-size: 17px;
   font-weight: 500;
   color: rgb(0, 0, 0);
+}
+
+/* 听筒模式图标 */
+.earpiece-icon {
+  font-size: 16px;
+  cursor: pointer;
+}
+
+/* 标题栏悬停操作按钮 */
+.title-actions {
+  position: absolute;
+  top: -28px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 4px;
+  background: white;
+  padding: 4px;
+  border-radius: 4px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  z-index: 100;
+}
+
+.title-action-btn {
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 14px;
+  background: transparent;
+  transition: all 0.2s;
+}
+
+.title-action-btn:hover {
+  background: #f0f0f0;
+}
+
+.title-action-btn.active {
+  background: #e8f5e9;
+  border-color: #07c160;
 }
 
 .unread {
@@ -782,17 +1075,24 @@ export default {
 
 /* ========================================
    聊天内容区域
+   控制：第一条消息距离聊天内容区域顶部的距离（标题栏下方横线到第一条消息）
    ======================================== */
 .chat-content {
   flex: 1;
   overflow-y: auto;
-  padding: 12px 12px 0;
+  padding: 24px 12px 0;
   background: rgb(243, 243, 243);
 }
 
+/* ========================================
+   消息列表容器
+   控制：聊天内容距离顶部（状态栏/标题栏）的距离
+   已测试：margin-top: 100px 会让所有聊天内容整体向下移动
+   ======================================== */
 .message-list {
   display: flex;
   flex-direction: column;
+  margin-top: 0;
 }
 
 /* TransitionGroup 动画 */
@@ -865,12 +1165,16 @@ export default {
   flex-shrink: 0;
 }
 
-/* 通知消息 */
+/* 通知消息
+   控制：时间提示距离上下聊天消息的距离
+   已测试：padding/margin: 8px→108px 会让距离明显变大
+   修改：改为 4px（原来 8px 的一半）
+   */
 .notice-message-wrapper {
   position: relative;
   text-align: center;
-  padding: 8px 0;
-  margin: 8px 0;
+  padding: 4px 0;
+  margin: 4px 0;
   width: 100%;
 }
 
@@ -898,6 +1202,8 @@ export default {
   padding: 4px;
   border-radius: 4px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  z-index: 10000;
+  pointer-events: auto;
 }
 
 /* 头像 - 图片 */
@@ -1274,6 +1580,7 @@ export default {
   padding: 4px;
   border-radius: 4px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  z-index: 10000;
 }
 
 .message-item.message-me .message-actions {
@@ -1286,9 +1593,12 @@ export default {
   height: 28px;
   border: none;
   border-radius: 4px;
-  cursor: pointer;
+  cursor: pointer !important;
   font-size: 14px;
   background: transparent;
+  z-index: 1000;
+  pointer-events: auto !important;
+  position: relative;
 }
 
 .action-btn.drag-handle {

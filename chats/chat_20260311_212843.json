@@ -42,18 +42,32 @@
       "avatar": "default.jpg",
       "isMe": false,
       "company": null
+    },
+    {
+      "id": 5,
+      "name": "avatar_20",
+      "avatar": "/avatars/avatar_20.jpg",
+      "isMe": false,
+      "company": null
+    },
+    {
+      "id": 6,
+      "name": "avatar_12",
+      "avatar": "/avatars/avatar_12.jpg",
+      "isMe": false,
+      "company": null
     }
   ],
   "messages": [
     {
       "type": "text",
-      "content": "你好！",
-      "userId": 2
+      "content": "你好啊",
+      "userId": 5
     },
     {
       "type": "text",
-      "content": "你好，有什么事吗？",
-      "userId": 1
+      "content": "哈哈哈你好",
+      "userId": 6
     }
   ]
 }

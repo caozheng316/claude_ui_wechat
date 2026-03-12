@@ -1,0 +1,73 @@
+{
+  "title": "微信聊天",
+  "chatType": "group",
+  "style": "android",
+  "appearance": {
+    "signal": 4,
+    "networkType": "WiFi",
+    "wifiSignal": 3,
+    "phoneTime": "14:25",
+    "charging": true,
+    "battery": 81,
+    "earpieceMode": false,
+    "unreadCount": 0,
+    "voiceMode": false,
+    "background": null
+  },
+  "users": [
+    {
+      "id": 1,
+      "name": "我",
+      "avatar": "me.jpg",
+      "isMe": false,
+      "company": null
+    },
+    {
+      "id": 2,
+      "name": "朋友",
+      "avatar": "friend.jpg",
+      "isMe": true,
+      "company": null
+    },
+    {
+      "id": 3,
+      "name": "新用户",
+      "avatar": "default.jpg",
+      "isMe": false,
+      "company": "天王公司"
+    },
+    {
+      "id": 4,
+      "name": "新用户",
+      "avatar": "default.jpg",
+      "isMe": false,
+      "company": null
+    },
+    {
+      "id": 5,
+      "name": "avatar_20",
+      "avatar": "/avatars/avatar_20.jpg",
+      "isMe": false,
+      "company": null
+    },
+    {
+      "id": 6,
+      "name": "avatar_12",
+      "avatar": "/avatars/avatar_12.jpg",
+      "isMe": false,
+      "company": null
+    }
+  ],
+  "messages": [
+    {
+      "type": "text",
+      "content": "你好啊",
+      "userId": 5
+    },
+    {
+      "type": "text",
+      "content": "哈哈哈你好",
+      "userId": 6
+    }
+  ]
+}
